@@ -347,6 +347,66 @@
       font-size: 18px;
     }
 
+    .generator-form {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .generator-form label {
+      flex: 1;
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .generator-form input {
+      width: 100%;
+      min-height: 50px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+      color: var(--text);
+      background: #07101b;
+      font: inherit;
+    }
+
+    .generator-form input:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(46, 229, 141, 0.12);
+    }
+
+    .generator-form .button {
+      align-self: end;
+      cursor: pointer;
+    }
+
+    .generator-status {
+      min-height: 24px;
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .generator-status[data-error="true"] { color: #ff9a9a; }
+
+    .generated-code {
+      min-height: 240px;
+      max-height: 480px;
+      overflow: auto;
+      margin: 0;
+      padding: 16px;
+      border: 1px solid rgba(160, 184, 211, 0.1);
+      border-radius: 10px;
+      color: #bed0e4;
+      background: #07101b;
+      font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+      white-space: pre;
+    }
+
     .code-row {
       display: flex;
       align-items: center;
@@ -403,6 +463,8 @@
       .step-number { margin-bottom: 28px; }
       .guide { grid-template-columns: 1fr; }
       .section-heading { align-items: start; flex-direction: column; }
+      .generator-form { align-items: stretch; flex-direction: column; }
+      .generator-form .button { align-self: stretch; }
     }
 
     @media (max-width: 520px) {
@@ -441,7 +503,7 @@
           Add a playful, animated snake to your GitHub profile. Our step-by-step guide gets it running in a few minutes.
         </p>
         <div class="actions">
-          <a class="button button-primary" href="#setup">Start setup <span aria-hidden="true">→</span></a>
+          <a class="button button-primary" href="#generator">Generate my code <span aria-hidden="true">→</span></a>
           <a class="button button-secondary" href="https://docs.google.com/document/d/1-CvKiR4BuIm7EoeIvKwi5rpL9wo8Xu0tMmUjtmDSLR0/edit?usp=sharing" target="_blank" rel="noopener noreferrer">
             Open full guide
             <span aria-hidden="true">↗</span>
@@ -491,29 +553,37 @@
       </div>
     </section>
 
-    <section class="section">
+    <section class="section" id="generator">
       <div class="section-heading">
-        <h2>Quick copy.</h2>
-        <p>The exact snippet to drop into your GitHub profile README.</p>
+        <h2>Make it yours.</h2>
+        <p>Enter your GitHub username to generate a complete workflow and the profile README code that goes with it.</p>
       </div>
+
+      <form class="generator-form" id="generator-form" novalidate>
+        <label for="github-username">
+          GitHub username
+          <input id="github-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. octocat" maxlength="39" required>
+        </label>
+        <button class="button button-primary" type="submit">Generate my code <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="generator-status" id="generator-status" role="status" aria-live="polite">Your personalized code will appear here.</p>
 
       <div class="guide">
         <article class="guide-card">
-          <h3>README markup</h3>
-          <div class="code-row">
-            <code id="readme-code">&lt;picture&gt;...github-contribution-grid-snake.svg...&lt;/picture&gt;</code>
-            <button class="copy" type="button" data-copy="readme-code">Copy</button>
+          <h3>Profile README</h3>
+          <pre class="generated-code" id="readme-code"><code>Enter your username above to generate your README snippet.</code></pre>
+          <div class="actions" style="margin-top: 12px">
+            <button class="copy" type="button" data-copy="readme-code" disabled>Copy README code</button>
           </div>
         </article>
         <article class="guide-card">
-          <h3>Workflow location</h3>
-          <div class="code-row">
-            <code>.github/workflows/snake.yml</code>
-            <button class="copy" type="button" data-copy="workflow-text">Copy</button>
+          <h3>Workflow: .github/workflows/snake.yml</h3>
+          <pre class="generated-code" id="workflow-code"><code>Enter your username above to generate your workflow.</code></pre>
+          <div class="actions" style="margin-top: 12px">
+            <button class="copy" type="button" data-copy="workflow-code" disabled>Copy workflow</button>
           </div>
         </article>
       </div>
-      <span id="workflow-text" hidden>.github/workflows/snake.yml</span>
     </section>
 
     <footer>
@@ -523,20 +593,82 @@
   </main>
 
   <script>
+    const form = document.getElementById("generator-form");
+    const usernameInput = document.getElementById("github-username");
+    const status = document.getElementById("generator-status");
+    const readmeCode = document.querySelector("#readme-code code");
+    const workflowCode = document.querySelector("#workflow-code code");
+    const copyButtons = document.querySelectorAll(".copy");
+
+    function makeWorkflow(username) {
+      return `name: Generate Snake
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Platane/snk@v3
+        with:
+          github_user_name: ${username}
+          outputs: |
+            dist/github-contribution-grid-snake.svg
+            dist/github-contribution-grid-snake-dark.svg?palette=github-dark
+      - uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+`;
+    }
+
+    function makeReadme(username) {
+      return `<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/${username}/${username}/output/github-contribution-grid-snake-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/${username}/${username}/output/github-contribution-grid-snake.svg">
+  <img alt="GitHub contribution grid snake animation" src="https://raw.githubusercontent.com/${username}/${username}/output/github-contribution-grid-snake.svg">
+</picture>`;
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const username = usernameInput.value.trim();
+      const isValid = /^(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)$/.test(username);
+
+      if (!isValid) {
+        status.textContent = "Enter a valid GitHub username (letters, numbers, and single hyphens; 1–39 characters).";
+        status.dataset.error = "true";
+        usernameInput.setAttribute("aria-invalid", "true");
+        usernameInput.focus();
+        return;
+      }
+
+      readmeCode.textContent = makeReadme(username);
+      workflowCode.textContent = makeWorkflow(username);
+      status.textContent = `Your code is ready for @${username}. Add the workflow file to your profile repository, then paste the snippet into README.md.`;
+      status.dataset.error = "false";
+      usernameInput.removeAttribute("aria-invalid");
+      copyButtons.forEach((button) => { button.disabled = false; });
+    });
+
     document.querySelectorAll(".copy").forEach((button) => {
       button.addEventListener("click", async () => {
-        const source = document.getElementById(button.dataset.copy);
-        const text = source.tagName === "CODE"
-          ? `<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_USERNAME/output/github-contribution-grid-snake-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_USERNAME/output/github-contribution-grid-snake.svg">
-  <img alt="github contribution grid snake animation" src="https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_USERNAME/output/github-contribution-grid-snake.svg">
-</picture>`
-          : source.textContent;
-
-        await navigator.clipboard.writeText(text);
+        const source = document.querySelector(`#${button.dataset.copy} code`);
+        try {
+          await navigator.clipboard.writeText(source.textContent);
+        } catch {
+          status.textContent = "Clipboard access failed. Select and copy the code directly.";
+          status.dataset.error = "true";
+          return;
+        }
         const original = button.textContent;
-        button.textContent = "Copied";
+        button.textContent = "Copied!";
         setTimeout(() => { button.textContent = original; }, 1400);
       });
     });
