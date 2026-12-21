@@ -1,6 +1,6 @@
 # github-snake-setup
 
-[Open the interactive username checker and code generator](https://treatwashere.github.io/github-snake-setup#generator)
+[Open the interactive username checker and code generator](https://ghsnake.vercel.app#generator)
 
 The website checks that your GitHub account exists before generating your personalized workflow and profile README snippet, and includes buttons to copy each one. GitHub READMEs cannot run interactive scripts, so use the website for account checking and copying.
 
