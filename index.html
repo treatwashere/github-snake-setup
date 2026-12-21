@@ -577,15 +577,15 @@
     <section class="section" id="generator">
       <div class="section-heading">
         <h2>Make it yours.</h2>
-        <p>Enter your GitHub username to generate a complete workflow and the profile README code that goes with it.</p>
+        <p>Enter your GitHub username. We’ll check that the account exists before generating the workflow and profile README code.</p>
       </div>
 
       <form class="generator-form" id="generator-form" novalidate>
         <label for="github-username">
           GitHub username
-          <input id="github-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. octocat" maxlength="39" required>
+          <input id="github-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. octocat" maxlength="39" aria-describedby="generator-status" required>
         </label>
-        <button class="button button-primary" type="submit">Generate my code <span aria-hidden="true">→</span></button>
+        <button class="button button-primary" id="generate-button" type="submit">Generate my code <span aria-hidden="true">→</span></button>
       </form>
       <p class="generator-status" id="generator-status" role="status" aria-live="polite">Your personalized code will appear here.</p>
 
@@ -616,6 +616,7 @@
   <script>
     const form = document.getElementById("generator-form");
     const usernameInput = document.getElementById("github-username");
+    const generateButton = document.getElementById("generate-button");
     const status = document.getElementById("generator-status");
     const readmeCode = document.querySelector("#readme-code code");
     const workflowCode = document.querySelector("#workflow-code code");
@@ -657,10 +658,33 @@ jobs:
 </picture>`;
     }
 
-    form.addEventListener("submit", (event) => {
+    function clearGeneratedCode() {
+      readmeCode.textContent = "Enter your username above to generate your README snippet.";
+      workflowCode.textContent = "Enter your username above to generate your workflow.";
+      copyButtons.forEach((button) => { button.disabled = true; });
+    }
+
+    async function githubUserExists(username) {
+      const response = await fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, {
+        headers: { Accept: "application/vnd.github+json" }
+      });
+
+      if (response.status === 404) return false;
+      if (response.status === 403) {
+        throw new Error("GitHub is temporarily limiting account checks. Please try again later.");
+      }
+      if (!response.ok) {
+        throw new Error("GitHub could not verify this account right now. Please try again later.");
+      }
+
+      return true;
+    }
+
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const username = usernameInput.value.trim();
       const isValid = /^(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)$/.test(username);
+      clearGeneratedCode();
 
       if (!isValid) {
         status.textContent = "Enter a valid GitHub username (letters, numbers, and single hyphens; 1–39 characters).";
@@ -670,12 +694,35 @@ jobs:
         return;
       }
 
-      readmeCode.textContent = makeReadme(username);
-      workflowCode.textContent = makeWorkflow(username);
-      status.textContent = `Your code is ready for @${username}. Add the workflow file to your profile repository, then paste the snippet into README.md.`;
-      status.dataset.error = "false";
       usernameInput.removeAttribute("aria-invalid");
-      copyButtons.forEach((button) => { button.disabled = false; });
+      usernameInput.disabled = true;
+      generateButton.disabled = true;
+      form.setAttribute("aria-busy", "true");
+      status.textContent = `Checking whether @${username} exists on GitHub…`;
+      status.dataset.error = "false";
+
+      try {
+        if (!(await githubUserExists(username))) {
+          status.textContent = `No GitHub account was found for "${username}". Check the username and try again.`;
+          status.dataset.error = "true";
+          usernameInput.setAttribute("aria-invalid", "true");
+          return;
+        }
+
+        readmeCode.textContent = makeReadme(username);
+        workflowCode.textContent = makeWorkflow(username);
+        status.textContent = `Your code is ready for @${username}. Add the workflow file to your profile repository, then paste the snippet into README.md.`;
+        copyButtons.forEach((button) => { button.disabled = false; });
+      } catch (error) {
+        status.textContent = error instanceof Error
+          ? error.message
+          : "GitHub could not verify this account right now. Please try again later.";
+        status.dataset.error = "true";
+      } finally {
+        usernameInput.disabled = false;
+        generateButton.disabled = false;
+        form.removeAttribute("aria-busy");
+      }
     });
 
     document.querySelectorAll(".copy").forEach((button) => {
